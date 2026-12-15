@@ -17,7 +17,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from jfet_model import ValidationError, shockley_id_a, validate_jfet_params
+try:  # package import (tests, imports from repo root)
+    from .jfet_model import ValidationError, shockley_id_a, validate_jfet_params
+except ImportError:  # direct execution: python src/main.py
+    from jfet_model import ValidationError, shockley_id_a, validate_jfet_params
 
 
 @dataclass(frozen=True)

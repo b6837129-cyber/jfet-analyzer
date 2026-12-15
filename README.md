@@ -19,11 +19,18 @@
 ├─ docs/
 │  ├─ ideas.md        # Before AI + AI Review
 │  ├─ design.md       # Requirements, contract, diagram
-│  └─ validation.md   # ผลตรวจสอบเทียบกรณีทดสอบ
+│  ├─ validation.md   # ผลตรวจสอบเทียบกรณีทดสอบ
+│  └─ superpowers/
+│     ├─ plans/       # implementation plan (task ย่อย + TDD steps)
+│     └─ reviews/     # code review findings by severity
 ├─ src/
+│  ├─ __init__.py
 │  ├─ jfet_model.py   # Transfer model
 │  ├─ self_bias.py    # Self-bias solver + region check
 │  └─ main.py         # CLI
+├─ tests/
+│  ├─ test_jfet_model.py  # J1-J3 + input validation
+│  └─ test_self_bias.py   # J4-J5 + validation
 └─ outputs/
    └─ transfer_curve.png
 ```
@@ -59,6 +66,25 @@ python src/main.py self-bias --vdd 6 --rd-kohm 2 --rs-kohm 1 --idss-ma 8 --vp-v 
 ## ตัวอย่าง Input/Output
 - Input: `IDSS=8 mA, VP=-4 V, VGS=0 V` -> Output: `ID=8.0 mA` (Transfer)
 - Input: `VDD=15 V, RD=2kΩ, RS=1kΩ, IDSS=8mA, VP=-4V` -> Output: `IDQ, VGSQ, VDSQ` และสถานะ region
+
+### Exit codes ของ `self-bias`
+| Code | ความหมาย |
+|---|---|
+| `0` | ได้ Q-point ที่ผ่านเงื่อนไข `VDS >= VGS - VP` (`VALID_SATURATION`) |
+| `1` | คำนวณได้แต่ **ไม่ผ่านสมมติฐาน saturation** (`WARNING_NOT_SATURATION`) — ใช้ให้ CI/สคริปต์จับได้ |
+| `2` | อินพุตไม่ถูกต้อง (เช่น `VP >= 0`, `RS = 0`, `VDD <= 0`) |
+
+## การทดสอบ (unittest, ไม่ต้องติดตั้งเพิ่ม)
+```bash
+python -m unittest discover -s tests -v
+```
+ผลที่คาดหวัง: `Ran 16 tests ... OK` ครอบคลุมกรณี J1–J6, boundary ของ cutoff, และการ reject อินพุตผิด
+
+เทสต์ import โมดูลได้ทั้งสองแบบ:
+```bash
+python -c "from src.self_bias import solve_self_bias; print('package import OK')"
+python src/main.py transfer --idss-ma 8 --vp-v -4 --out outputs/transfer_curve.png
+```
 
 ## หมายเหตุ
 - โปรแกรมนี้เป็นเครื่องมือคำนวณเชิงการศึกษา ไม่ใช่ตัวจำลอง SPICE

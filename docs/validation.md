@@ -46,3 +46,35 @@ python src/main.py transfer --idss-ma 8 --vp-v 4 --vgs-v 0 --out outputs/bad.png
 - ผ่านเคสทดสอบที่บันทึกไว้ 6/6 (รวมเคสเตือนและเคสอินพุตผิด)
 - โปรแกรมแสดงหน่วยและสถานะ region ชัดเจน
 - จุดที่ควรระวัง: ผลลัพธ์ self-bias เป็นไปตามโมเดล Shockley + สมมติฐาน DC ที่กำหนดเท่านั้น ไม่ใช่การจำลองวงจรจริงทุกสภาวะ
+
+## หลักฐานเทสต์อัตโนมัติ (เพิ่มภายหลัง)
+
+รันคำสั่ง:
+```bash
+python -m unittest discover -s tests -v
+```
+
+ผลจริง (สด):
+```text
+Ran 16 tests in 0.000s
+
+OK
+```
+
+การแมปเคสในใบงานกับเทสต์:
+
+| Case | Test |
+|---|---|
+| J1 | `test_jfet_model.TestTransferEndpoints.test_j1_vgs_zero_gives_idss` |
+| J2 | `test_jfet_model.TestTransferEndpoints.test_j2_vgs_at_vp_is_cutoff` (+ `test_j2_below_vp_stays_cutoff`) |
+| J3 | `test_jfet_model.TestTransferEndpoints.test_j3_midpoint_matches_manual` |
+| J4 | `test_self_bias.TestSelfBiasValidSaturation.test_j4_q_point_matches_manual_solution` |
+| J5 | `test_self_bias.TestSelfBiasWarning.test_j5_low_vdd_reports_warning_not_false_success` |
+| J6 | `test_jfet_model.TestInputValidation.test_j6_positive_vp_is_rejected` |
+
+ตรวจ exit code ของ CLI ด้วยมือ:
+| คำสั่ง | Exit code ที่วัดได้ |
+|---|---|
+| `self-bias --vdd 15 ...` (J4) | `0` |
+| `self-bias --vdd 6 ...` (J5) | `1` (warning ตามออกแบบ) |
+| `transfer --vp-v 4` (J6) | `2` (input error) |

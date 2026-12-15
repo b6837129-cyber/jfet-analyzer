@@ -12,8 +12,12 @@ import os
 import sys
 from typing import List
 
-from jfet_model import TransferPoint, ValidationError, generate_transfer_curve, shockley_id_a
-from self_bias import solve_self_bias
+try:  # package import (tests, imports from repo root)
+    from .jfet_model import TransferPoint, ValidationError, generate_transfer_curve, shockley_id_a
+    from .self_bias import solve_self_bias
+except ImportError:  # direct execution: python src/main.py
+    from jfet_model import TransferPoint, ValidationError, generate_transfer_curve, shockley_id_a
+    from self_bias import solve_self_bias
 
 
 def _print_header(title: str) -> None:
