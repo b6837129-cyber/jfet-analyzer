@@ -1,1 +1,65 @@
-# jfet-analyzer
+# JFET Analyzer (Lab 05)
+
+โปรแกรม Python ขนาดเล็กสำหรับวิเคราะห์ **N-channel JFET** (DC) ตามขอบเขต Lab 05:
+- วาด/คำนวณ **Transfer Characteristic** ด้วยสมการ Shockley
+- หาจุดทำงาน **Self-Bias Q-point** และตรวจเงื่อนไข Saturation
+
+## ขอบเขต
+- รองรับเฉพาะ N-channel JFET, DC
+- ใช้โมเดล Shockley: `ID = IDSS * (1 - VGS/VP)^2` ในช่วง `VP <= VGS <= 0` (กำหนด `VP < 0`)
+- `VGS <= VP` ถือเป็น Cutoff (`ID ≈ 0`)
+- `VGS > 0` อยู่นอกขอบเขต (ปฏิเสธ/เตือน)
+- Self-bias: `VG≈0`, `VGS = -ID*RS`, ตรวจ `VDS >= VGS - VP` (เงื่อนไข Saturation โดยประมาณ)
+
+## โครงสร้างโปรเจกต์
+```text
+.
+├─ README.md
+├─ .gitignore
+├─ docs/
+│  ├─ ideas.md        # Before AI + AI Review
+│  ├─ design.md       # Requirements, contract, diagram
+│  └─ validation.md   # ผลตรวจสอบเทียบกรณีทดสอบ
+├─ src/
+│  ├─ jfet_model.py   # Transfer model
+│  ├─ self_bias.py    # Self-bias solver + region check
+│  └─ main.py         # CLI
+└─ outputs/
+   └─ transfer_curve.png
+```
+
+## วิธีติดตั้ง/ตรวจสอบ
+```bash
+python --version
+python -c "import matplotlib; print(matplotlib.__version__)"
+```
+
+ถ้ายังไม่มี matplotlib:
+```bash
+python -m pip install matplotlib
+```
+
+## วิธีรัน
+
+### 1) สร้าง Transfer Curve (ค่าเริ่มต้น J1: IDSS=8mA, VP=-4V)
+```bash
+python src/main.py transfer --idss-ma 8 --vp-v -4 --out outputs/transfer_curve.png
+```
+
+### 2) คำนวณ Self-Bias Q-point (ค่าเริ่มต้น J4)
+```bash
+python src/main.py self-bias --vdd 15 --rd-kohm 2 --rs-kohm 1 --idss-ma 8 --vp-v -4
+```
+
+### 3) กรณีที่ควรเตือน (J5: VDD ต่ำ)
+```bash
+python src/main.py self-bias --vdd 6 --rd-kohm 2 --rs-kohm 1 --idss-ma 8 --vp-v -4
+```
+
+## ตัวอย่าง Input/Output
+- Input: `IDSS=8 mA, VP=-4 V, VGS=0 V` -> Output: `ID=8.0 mA` (Transfer)
+- Input: `VDD=15 V, RD=2kΩ, RS=1kΩ, IDSS=8mA, VP=-4V` -> Output: `IDQ, VGSQ, VDSQ` และสถานะ region
+
+## หมายเหตุ
+- โปรแกรมนี้เป็นเครื่องมือคำนวณเชิงการศึกษา ไม่ใช่ตัวจำลอง SPICE
+- ผลลัพธ์ควรถูกตรวจสอบร่วมกับการวิเคราะห์ทางวิศวกรรมและเอกสาร `docs/validation.md`
