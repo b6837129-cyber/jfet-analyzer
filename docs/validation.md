@@ -78,3 +78,16 @@ OK
 | `self-bias --vdd 15 ...` (J4) | `0` |
 | `self-bias --vdd 6 ...` (J5) | `1` (warning ตามออกแบบ) |
 | `transfer --vp-v 4` (J6) | `2` (input error) |
+
+## ผลการทวนสอบล่าสุด (2026-12-15)
+
+รันทวนสอบโปรแกรมและชุดทดสอบอัตโนมัติอีกครั้ง ได้ผลดังนี้:
+
+| รายการ | ผลที่สังเกตได้ | สรุป |
+|---|---|---|
+| Transfer curve (`IDSS=8 mA`, `VP=-4 V`) | `VGS=-4 V -> ID=0 mA`, `VGS=0 V -> ID=8 mA`; บันทึกกราฟ `outputs/transfer_curve.png` | PASS |
+| Self-Bias (`VDD=15 V`, `RD=2 kΩ`, `RS=1 kΩ`) | `VGSQ=-2 V`, `IDQ=2 mA`, `VDSQ=9 V`; `9 V >= VGSQ - VP = 2 V` (`VALID_SATURATION`) | PASS |
+| Self-Bias (`VDD=6 V`, ค่าอื่นเหมือนเดิม) | `VGSQ=-2 V`, `IDQ=2 mA`, `VDSQ=0 V`; `0 V < 2 V` (`WARNING_NOT_SATURATION`) | PASS — เตือนถูกต้อง |
+| Automated tests | `Ran 16 tests ... OK` | PASS |
+
+ผลนี้ยืนยันทั้งค่าคำนวณ Transfer, จุด Q-point และการตรวจเงื่อนไข physical region ตามเกณฑ์ `VDS >= VGS - VP` สำหรับกรณี saturation.
