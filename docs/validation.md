@@ -91,3 +91,32 @@ OK
 | Automated tests | `Ran 16 tests ... OK` | PASS |
 
 ผลนี้ยืนยันทั้งค่าคำนวณ Transfer, จุด Q-point และการตรวจเงื่อนไข physical region ตามเกณฑ์ `VDS >= VGS - VP` สำหรับกรณี saturation.
+
+## Lab 06 — FET / Bias Coverage Update
+
+ระบบต่อยอดมีโมเดลรวม `src/fet_analyzer.py` และ Web UI แบบโต้ตอบใน `web/` สำหรับกรณี EE01–EE09
+
+| Case | Device | Bias | Reference check |
+|---|---|---|---|
+| EE01 | JFET | Fixed | VGS = VG; Shockley | PASS |
+| EE02 | JFET | Self-Bias | VGS = -ID*RS | PASS |
+| EE03 | JFET | Voltage Divider | VG divider; solve Shockley + source relation | PASS |
+| EE04 | d-MOSFET | Fixed | supports positive VGS | PASS |
+| EE05 | d-MOSFET | Self-Bias | Shockley with positive-capable model | PASS |
+| EE06 | d-MOSFET | Voltage Divider | divider/source relation | PASS |
+| EE07 | e-MOSFET | Fixed | K square-law and VT cutoff | PASS |
+| EE08 | e-MOSFET | Voltage Divider | VG divider plus ID*RS | PASS |
+| EE09 | e-MOSFET | Drain Feedback | VGS = VD = VDD-ID*RD | PASS |
+
+รันทดสอบล่าสุด:
+
+```text
+python -m unittest discover -s tests -v
+Ran 31 tests ... OK
+```
+
+ขอบเขตที่ยืนยันด้วย Warning/Cutoff:
+- JFET/d-MOSFET ตรวจ `VDS >= VGS-VP`
+- e-MOSFET ตรวจ `VGS > VT` และ `VDS >= VGS-VT`
+- ไม่มีรากทางฟิสิกส์จะรายงาน `NO_PHYSICAL_ROOT`
+- อินพุตผิดหรือโมเดลนอกขอบเขตจะรายงาน `INPUT_ERROR`

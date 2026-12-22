@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FET Bias &amp; Q-Point Analyzer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div><p class="eyebrow">ENG29 2121 · Engineering Electronics</p><h1>FET Bias &amp; Q-Point Analyzer</h1></div>
+    <button id="resetBtn" class="ghost">ค่าเริ่มต้น</button>
+  </header>
+
+  <main>
+    <aside class="panel controls">
+      <h2>วงจรและพารามิเตอร์</h2>
+      <label>กรณีอ้างอิง
+        <select id="preset">
+          <option value="">เลือกเอง</option>
+          <option value="EE01">EE01 JFET Fixed</option><option value="EE02">EE02 JFET Self-Bias</option>
+          <option value="EE03">EE03 JFET Divider</option><option value="EE04">EE04 d-MOSFET Fixed</option>
+          <option value="EE05">EE05 d-MOSFET Self-Bias</option><option value="EE06">EE06 d-MOSFET Divider</option>
+          <option value="EE07">EE07 e-MOSFET Fixed</option><option value="EE08">EE08 e-MOSFET Divider</option>
+          <option value="EE09">EE09 e-MOSFET Feedback</option>
+        </select>
+      </label>
+      <div class="grid2">
+        <label>ชนิด FET<select id="device"><option value="JFET">JFET</option><option value="dMOSFET">d-MOSFET</option><option value="eMOSFET">e-MOSFET</option></select></label>
+        <label>วิธีไบอัส<select id="bias"><option value="fixed">Fixed</option><option value="self">Self-Bias</option><option value="divider">Voltage Divider</option><option value="feedback">Drain Feedback</option></select></label>
+      </div>
+      <div class="grid2">
+        <label>VDD (V)<input id="vdd" type="number" step="0.1" value="15"></label>
+        <label>RD (kΩ)<input id="rd" type="number" step="0.1" value="2"></label>
+        <label>RS (kΩ)<input id="rs" type="number" step="0.1" value="1"></label>
+        <label id="rgWrap">RG (kΩ)<input id="rg" type="number" step="10" value="1000"></label>
+        <label id="vgWrap">VG/VGG (V)<input id="vg" type="number" step="0.1" value="-2"></label>
+      </div>
+      <div class="grid2">
+        <label id="r1Wrap">R1 (kΩ)<input id="r1" type="number" step="1" value="400"></label>
+        <label id="r2Wrap">R2 (kΩ)<input id="r2" type="number" step="1" value="100"></label>
+        <label id="idssWrap">IDSS (mA)<input id="idss" type="number" step="0.1" value="8"></label>
+        <label id="vpWrap">VP (V)<input id="vp" type="number" step="0.1" value="-4"></label>
+        <label id="vtWrap">VT (V)<input id="vt" type="number" step="0.1" value="2"></label>
+        <label id="kWrap">K (mA/V²)<input id="k" type="number" step="0.1" value="1"></label>
+      </div>
+      <button id="calculate" class="primary">คำนวณจุด Q</button>
+
+      <section class="schematic">
+        <h3>Schematic</h3>
+        <svg id="schematicSvg" viewBox="0 0 380 288" role="img" aria-label="N-channel FET DC bias schematic"></svg>
+      </section>
+    </aside>
+
+    <div class="content">
+      <section class="statusCard">
+        <div><span class="kicker">Q-POINT RESULT</span><h2 id="deviceTitle">JFET · Self-Bias</h2></div>
+        <div id="statusBadge" class="badge">รอคำนวณ</div>
+      </section>
+
+      <section class="metrics">
+        <div><span>IDQ</span><strong id="idq">—</strong><small>mA</small></div>
+        <div><span>VGSQ</span><strong id="vgsq">—</strong><small>V</small></div>
+        <div><span>VDSQ</span><strong id="vdsq">—</strong><small>V</small></div>
+        <div><span>VG</span><strong id="vgOut">—</strong><small>V</small></div>
+        <div><span>VS</span><strong id="vsOut">—</strong><small>V</small></div>
+        <div><span>VD</span><strong id="vdOut">—</strong><small>V</small></div>
+      </section>
+
+      <div id="message" class="notice">เลือกกรณีหรือปรับพารามิเตอร์ แล้วกดคำนวณ</div>
+
+      <section id="checks" class="checks"><h3>Engineering Checks</h3><div id="checkText"></div></section>
+
+      <section class="equations">
+        <h3>สมการที่ใช้งาน</h3><div id="equationText"></div>
+      </section>
+
+      <section class="charts">
+        <article><div class="chartHead"><h3>Transfer × Bias Line</h3><span>VGS–ID</span></div><canvas id="transferChart"></canvas></article>
+        <article><div class="chartHead"><h3>Drain DC Load Line</h3><span>VDS–ID</span></div><canvas id="loadChart"></canvas></article>
+      </section>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

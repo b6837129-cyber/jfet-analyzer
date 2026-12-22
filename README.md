@@ -1,4 +1,32 @@
-# JFET Analyzer (Lab 05)
+# FET Bias & Q-Point Analyzer (Lab 05/06)
+
+โปรเจกต์ต่อยอดจาก Lab 5 สำหรับวิเคราะห์ DC ของ N-channel JFET, d-MOSFET และ e-MOSFET ครบกรณี EE01–EE09 และแสดง Transfer/Bias intersection พร้อม Drain DC Load Line
+
+## เปิด Web UI
+
+```bash
+python -m http.server 8000 --directory web
+```
+
+เปิด `http://localhost:8000/` จากเบราว์เซอร์ ระบบรองรับ preset EE01–EE09, ปรับค่าพารามิเตอร์แบบโต้ตอบ และรายงาน Cutoff / Warning / Invalid Root
+
+## โครงสร้างส่วน Lab 06
+
+- `web/index.html` — ส่วนติดต่อผู้ใช้และ schematic
+- `web/styles.css` — การออกแบบ responsive UI
+- `web/app.js` — คำนวณจุด Q และวาดกราฟบน Canvas
+- `src/fet_analyzer.py` — โมเดลรวมสำหรับ FET ทั้งสามชนิดและวงจรไบอัส
+- `tests/test_fet_analyzer.py` — เทสต์อ้างอิง EE01–EE09 และ model limits
+
+## การทดสอบ
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+ชุดทดสอบปัจจุบันรวม Lab 5 JFET และ Lab 6 EE01–EE09 ในการตรวจค่าคำนวณ Cutoff และ Operating-Region warning
+
+## JFET Analyzer (Lab 05)
 
 โปรแกรม Python ขนาดเล็กสำหรับวิเคราะห์ **N-channel JFET** (DC) ตามขอบเขต Lab 05:
 - วาด/คำนวณ **Transfer Characteristic** ด้วยสมการ Shockley
