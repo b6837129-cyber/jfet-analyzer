@@ -75,28 +75,137 @@ function render(){
  drawTransfer();drawLoad();drawSchematic();
 }
 function setupCanvas(c){const dpr=window.devicePixelRatio||1,r=c.getBoundingClientRect();c.width=r.width*dpr;c.height=r.height*dpr;const ctx=c.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);return{ctx,w:r.width,h:r.height}}
-function axes(ctx,w,h,x0,y0,x1,y1){ctx.strokeStyle="#91a8b5";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,y1);ctx.lineTo(x0,y0);ctx.lineTo(x1,y0);ctx.stroke();ctx.strokeStyle="#e1ebf0";ctx.lineWidth=1;for(let i=1;i<5;i++){let y=y1-(y1-y0)*i/5;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke()}}
-function drawTransfer(){const c=$("transferChart"),{ctx,w,h}=setupCanvas(c),l=58,r=18,t=18,b=42,x0=l,y0=t,x1=w-r,y1=h-b;axes(ctx,w,h,x0,y0,x1,y1);let xs,ys,lo,hi,maxI=1;
- if(state.device!=="eMOSFET"){lo=state.vp;hi=state.device==="dMOSFET"?2:0;xs=[];ys=[];for(let i=0;i<=100;i++){let v=lo+(hi-lo)*i/100,id=shockley(v,state.idss,state.vp,state.device==="dMOSFET");xs.push(v);ys.push(id)};biasPointsTransfer(xs)}else{lo=0;hi=Math.max(state.vt+4,state.vdd);xs=[];ys=[];for(let i=0;i<=100;i++){let v=lo+(hi-lo)*i/100,id=mos(v,state.vt,state.k);xs.push(v);ys.push(id)}}
- maxI=Math.max(...ys, state.idq||0,1)*1.15;const sx=v=>(v-lo)/(hi-lo)*(x1-x0)+x0,sy=i=>y1-i/maxI*(y1-y0);
- ctx.strokeStyle="#087d87";ctx.lineWidth=3;ctx.beginPath();xs.forEach((v,i)=>i?ctx.lineTo(sx(v),sy(ys[i])):ctx.moveTo(sx(v),sy(ys[i])));ctx.stroke();
- drawBias(ctx,sx,sy,lo,hi,maxI);if(state.vgs!==null&&state.idq!==null){ctx.fillStyle="#103658";ctx.beginPath();ctx.arc(sx(state.vgs),sy(state.idq),7,0,7);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();}
- ctx.fillStyle="#486275";ctx.font="12px Segoe UI";ctx.fillText("ID (mA)",l,12);ctx.fillText("VGS (V)",x1-55,h-8);ctx.fillText(lo.toFixed(1),x0-3,h-21);ctx.fillText(hi.toFixed(1),x1-10,h-21);ctx.fillText(maxI.toFixed(1),5,y0+4);
+function niceLimit(value){
+ if(!Number.isFinite(value)||value<=0)return 1;
+ if(value<=10)return Math.max(1,Math.ceil(value));
+ if(value<=50)return Math.ceil(value/5)*5;
+ return Math.ceil(value/10)*10;
 }
-function biasPointsTransfer(xs){}
-function drawBias(ctx,sx,sy,lo,hi,maxI){ctx.strokeStyle="#b66b32";ctx.lineWidth=2.5;ctx.beginPath();let pts=[];
- if(state.device!=="eMOSFET"){
-  if(state.bias==="fixed"){pts=[[state.vg,0],[state.vg,maxI]]}
-  else if(state.bias==="self")for(let i=0;i<=100;i++){let v=lo+(hi-lo)*i/100,id=-v/state.rs;if(id>=0)pts.push([v,id])}
-  else for(let i=0;i<=100;i++){let v=lo+(hi-lo)*i/100,id=(state.vg-v)/state.rs;if(id>=0)pts.push([v,id])}
- }else{
-  if(state.bias==="fixed")pts=[[state.vg,0],[state.vg,maxI]];
-  else if(state.bias==="divider")for(let i=0;i<=100;i++){let v=lo+(hi-lo)*i/100,id=(state.vg-v)/state.rs;if(id>=0)pts.push([v,id])}
-  else for(let i=0;i<=100;i++){let v=lo+(hi-lo)*i/100,id=(state.vdd-v)/state.rd;if(id>=0)pts.push([v,id])}
+function axes(ctx,w,h,x0,y0,x1,y1,xTicks,yTicks,xLabel,yLabel){
+ ctx.save();ctx.clearRect(0,0,w,h);ctx.fillStyle="#ffffff";ctx.fillRect(0,0,w,h);
+ ctx.strokeStyle="#91a8b5";ctx.lineWidth=1.5;
+ ctx.beginPath();ctx.moveTo(x0,y1);ctx.lineTo(x0,y0);ctx.lineTo(x1,y0);ctx.stroke();
+ ctx.strokeStyle="#e1ebf0";ctx.lineWidth=1;
+ for(let i=1;i<5;i++){
+  const y=y1-(y1-y0)*i/5;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();
  }
- pts.forEach((p,i)=>i?ctx.lineTo(sx(p[0]),sy(p[1])):ctx.moveTo(sx(p[0]),sy(p[1])));ctx.stroke();
+ ctx.strokeStyle="#91a8b5";ctx.fillStyle="#486275";ctx.font="12px Segoe UI";
+ ctx.textAlign="right";
+ const yValues=yTicks.length===3||yTicks.length===5?yTicks:
+  Array.from({length:5},(_,i)=>yTicks[0]+(yTicks[1]-yTicks[0])*i/4);
+ for(const value of yValues){
+  const y=y1-(value/yTicks[yTicks.length-1])* (y1-y0);
+  ctx.fillText(formatTick(value),x0-8,y+4);
+  ctx.beginPath();ctx.moveTo(x0-5,y);ctx.lineTo(x0,y);ctx.stroke();
+ }
+ ctx.textAlign="center";
+ const xMin=xTicks[0],xMax=xTicks[xTicks.length-1];
+ const xValues=xTicks.length===3?[xTicks[0],xTicks[1],xTicks[2]]:
+  Array.from({length:5},(_,i)=>xMin+(xMax-xMin)*i/4);
+ for(const value of xValues){
+  const x=x0+(value-xMin)/(xMax-xMin)*(x1-x0);
+  ctx.fillText(formatTick(value),x,y1+17);
+  ctx.beginPath();ctx.moveTo(x,y1);ctx.lineTo(x,y1+5);ctx.stroke();
+ }
+ ctx.textAlign="left";ctx.font="13px Segoe UI";ctx.fillText(yLabel,x0+2,y0-11);
+ ctx.textAlign="right";ctx.fillText(xLabel,x1,y1+39);
+ ctx.restore();
 }
-function drawLoad(){const c=$("loadChart"),{ctx,w,h}=setupCanvas(c),l=58,r=18,t=18,b=42,x0=l,y0=t,x1=w-r,y1=h-b;axes(ctx,w,h,x0,y0,x1,y1);let vmax=state.vdd,maxI=state.vdd/(state.rd+state.rs||1)*1.15;const sx=v=>v/vmax*(x1-x0)+x0,sy=i=>y1-i/maxI*(y1-y0);ctx.strokeStyle="#4a6c9f";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx(0),sy(state.vdd/(state.rd+state.rs||1)));ctx.lineTo(sx(state.vdd),sy(0));ctx.stroke();if(state.vds!==null&&state.idq!==null){ctx.setLineDash([5,5]);ctx.strokeStyle="#8095a2";ctx.beginPath();ctx.moveTo(sx(state.vds),y1);ctx.lineTo(sx(state.vds),sy(state.idq));ctx.lineTo(x0,sy(state.idq));ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#103658";ctx.beginPath();ctx.arc(sx(state.vds),sy(state.idq),7,0,7);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke()}ctx.fillStyle="#486275";ctx.font="12px Segoe UI";ctx.fillText("ID (mA)",l,12);ctx.fillText("VDS (V)",x1-55,h-8);ctx.fillText("0",x0-3,h-21);ctx.fillText(vmax.toFixed(1),x1-10,h-21);}
+
+function formatTick(value){
+ if(Math.abs(value)<0.0005)return "0";
+ if(Math.abs(value)>=10)return value.toFixed(0);
+ if(Math.abs(value)>=1)return value.toFixed(value%1===0?0:1);
+ return value.toFixed(2).replace(/0$/,"").replace(/\.0$/,"");
+}
+
+function drawLegend(ctx,x,y,items){
+ ctx.save();ctx.font="11.5px Segoe UI";ctx.textAlign="left";
+ let cx=x;
+ for(const item of items){ctx.strokeStyle=item.color;ctx.fillStyle=item.color;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(cx+20,y);ctx.stroke();ctx.fillStyle="#486275";ctx.fillText(item.label,cx+24,y+4);cx+=ctx.measureText(item.label).width+44;}
+ ctx.restore();
+}
+
+function drawQGuide(ctx,sx,sy,vgs,idq,x0,y1,yQ){
+ ctx.save();ctx.setLineDash([5,5]);ctx.strokeStyle="#8095a2";ctx.lineWidth=1.4;
+ ctx.beginPath();ctx.moveTo(sx(vgs),y1);ctx.lineTo(sx(vgs),yQ);ctx.lineTo(x0,yQ);ctx.stroke();ctx.setLineDash([]);
+ ctx.restore();
+}
+
+function drawTransfer(){
+ const c=$("transferChart"),{ctx,w,h}=setupCanvas(c),l=58,r=18,t=20,b=58;
+ let x0=l,y0=t,x1=w-r,y1=h-b;
+ let xs=[],ys=[],lo,hi,maxI;
+ if(state.device!== "eMOSFET"){
+  lo=state.device=== "dMOSFET"?Math.min(-1,state.vp):state.vp;
+  hi=state.device=== "dMOSFET"?Math.max(2,state.vg||0):0;
+  for(let i=0;i<=120;i++){const v=lo+(hi-lo)*i/120,id=shockley(v,state.idss,state.vp,state.device=== "dMOSFET");xs.push(v);ys.push(id);} 
+ }else{
+  lo=0;hi=Math.max(state.vt+2,state.vdd,state.vgs||0,4);
+  for(let i=0;i<=120;i++){const v=lo+(hi-lo)*i/120,id=mos(v,state.vt,state.k);xs.push(v);ys.push(id);} 
+ }
+ const dataMax=Math.max(...ys,state.idq||0,1);
+ maxI=state.device=== "JFET"?Math.max(state.idss,1):niceLimit(dataMax*1.12);
+ const sx=v=>(v-lo)/(hi-lo)*(x1-x0)+x0;
+ const sy=i=>y1-i/maxI*(y1-y0);
+ const transferXTicks=state.device=== "JFET"?[lo,-2,hi]:[lo,hi];
+ const transferYTicks=state.device=== "JFET"?[0,2,4,6,8]:[0,maxI];
+ axes(ctx,w,h,x0,y0,x1,y1,transferXTicks,transferYTicks,"VGS (V)","ID (mA)");
+ ctx.save();ctx.strokeStyle="#087d87";ctx.lineWidth=3.2;ctx.beginPath();xs.forEach((v,i)=>i?ctx.lineTo(sx(v),sy(ys[i])):ctx.moveTo(sx(v),sy(ys[i])));ctx.stroke();ctx.restore();
+ drawBias(ctx,sx,sy,lo,hi,maxI);
+ if(state.vgs!==null&&state.idq!==null){
+  const qx=sx(state.vgs),qy=sy(state.idq);drawQGuide(ctx,sx,sy,state.vgs,state.idq,x0,y1,qy);
+  ctx.fillStyle="#103658";ctx.beginPath();ctx.arc(qx,qy,6.5,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2.5;ctx.stroke();
+  ctx.fillStyle="#103658";ctx.font="700 12.5px Segoe UI";ctx.textAlign="left";
+  const label=`Q (${formatTick(state.vgs)} V, ${formatTick(state.idq)} mA)`;
+  const lx=qx+10< x1-150?qx+10:x1-150;const ly=qy-10>y0+10?qy-10:y0+18;ctx.fillText(label,lx,ly);
+ }
+ drawLegend(ctx,x0+8,h-14,[{color:"#087d87",label:state.device=== "eMOSFET"?"Square-law":"Transfer"},{color:"#b66b32",label:"Bias line"}]);
+}
+
+function biasPointsTransfer(xs){}
+
+function drawBias(ctx,sx,sy,lo,hi,maxI){
+ ctx.save();ctx.strokeStyle="#b66b32";ctx.lineWidth=2.5;ctx.beginPath();let pts=[];
+ if(state.device!== "eMOSFET"){
+  if(state.bias=== "fixed"){
+   pts=[[state.vg,0],[state.vg,maxI]];
+  }else if(state.bias=== "self"){
+   for(let i=0;i<=100;i++){const v=lo+(hi-lo)*i/100,id=state.rs>0?-v/state.rs:0;if(id>=0)pts.push([v,id]);}
+  }else{
+   for(let i=0;i<=100;i++){const v=lo+(hi-lo)*i/100,id=state.rs>0?(state.vg-v)/state.rs:0;if(id>=0)pts.push([v,id]);}
+  }
+ }else{
+  if(state.bias=== "fixed"){
+   pts=[[state.vg,0],[state.vg,maxI]];
+  }else if(state.bias=== "divider"){
+   for(let i=0;i<=100;i++){const v=lo+(hi-lo)*i/100,id=state.rs>0?(state.vg-v)/state.rs:0;if(id>=0)pts.push([v,id]);}
+  }else{
+   for(let i=0;i<=100;i++){const v=lo+(hi-lo)*i/100,id=state.rd>0?(state.vdd-v)/state.rd:0;if(id>=0)pts.push([v,id]);}
+  }
+ }
+ pts.forEach((p,i)=>i?ctx.lineTo(sx(p[0]),sy(p[1])):ctx.moveTo(sx(p[0]),sy(p[1])));ctx.stroke();ctx.restore();
+}
+
+function drawLoad(){
+ const c=$("loadChart"),{ctx,w,h}=setupCanvas(c),l=58,r=18,t=20,b=58;
+ const x0=l,y0=t,x1=w-r,y1=h-b;
+ const vmax=Math.max(state.vdd,0.1);const total=Math.max(state.rd+state.rs,0.001);
+ const dataMax=Math.max(state.vdd/total,state.idq||0,1);const maxI=state.device=== "JFET"?Math.max(state.vdd/total,1):niceLimit(dataMax*1.12);
+ const sx=v=>v/vmax*(x1-x0)+x0;const sy=i=>y1-i/maxI*(y1-y0);
+ const loadXTicks=state.device=== "JFET"&&state.vds!==null?[0,state.vds,vmax]:[0,vmax];
+ const loadYTicks=state.device=== "JFET"?[0,2,5]:[0,maxI];
+ axes(ctx,w,h,x0,y0,x1,y1,loadXTicks,loadYTicks,"VDS (V)","ID (mA)");
+ ctx.save();ctx.strokeStyle="#4a6c9f";ctx.lineWidth=3.2;ctx.beginPath();ctx.moveTo(sx(0),sy(state.vdd/total));ctx.lineTo(sx(vmax),sy(0));ctx.stroke();ctx.restore();
+ if(state.vds!==null&&state.idq!==null){
+  const qx=sx(state.vds),qy=sy(state.idq);drawQGuide(ctx,sx,sy,state.vds,state.idq,x0,y1,qy);
+  ctx.fillStyle="#103658";ctx.beginPath();ctx.arc(qx,qy,6.5,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2.5;ctx.stroke();
+  ctx.fillStyle="#103658";ctx.font="700 12.5px Segoe UI";ctx.textAlign="left";
+  const label=`Q (${formatTick(state.vds)} V, ${formatTick(state.idq)} mA)`;
+  const lx=qx+10<x1-150?qx+10:x1-150;const ly=qy-10>y0+10?qy-10:y0+18;ctx.fillText(label,lx,ly);
+ }
+ drawLegend(ctx,x0+8,h-14,[{color:"#4a6c9f",label:"Drain load line"},{color:"#8095a2",label:"Q projections"}]);
+}
 function drawSchematic(){
  const s=$("schematicSvg");
  const device=state.device||"JFET";
@@ -154,7 +263,7 @@ function drawSchematic(){
  }else if(bias==="divider"){
    gate=`<g ${wire}><path d="M185 165 H82 V92"/><path d="M82 92 V72 L70 66 L94 56 L70 46 L94 36 L82 30"/><path d="M82 92 V116 L70 123 L94 133 L70 143 L94 153 L82 160"/><path d="M82 160 V268 H230"/><circle cx="82" cy="92" r="4" fill="${ink}"/></g><rect x="18" y="32" width="64" height="38" rx="8" fill="#eef5f7"/><text x="50" y="47" text-anchor="middle" font-size="11" font-weight="700" fill="${ink}">R1</text><text x="50" y="61" text-anchor="middle" font-size="11" fill="#486275">${fmt(state.r1,0)} kΩ</text><rect x="18" y="112" width="64" height="38" rx="8" fill="#eef5f7"/><text x="50" y="127" text-anchor="middle" font-size="11" font-weight="700" fill="${ink}">R2</text><text x="50" y="141" text-anchor="middle" font-size="11" fill="#486275">${fmt(state.r2,0)} kΩ</text>`;
  }else if(bias=== "feedback"){
-   gate=`<g ${wire}><path d="M230 128 H112 V165 H185"/><path d="M112 128 V91 L100 84 L124 74 L100 64 L124 54 L112 47"/></g><rect x="18" y="72" width="82" height="54" rx="9" fill="#eef5f7"/><text x="59" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="${ink}">RG</text><text x="59" y="109" text-anchor="middle" font-size="13" fill="#486275">${fmt(state.rg,0)} kΩ</text><rect x="132" y="105" width="74" height="24" rx="12" fill="#fff4ea"/><text x="169" y="121" text-anchor="middle" font-size="11" font-weight="700" fill="${orange}">VGS ≈ VD</text>`;
+   gate=`<g ${wire}><path d="M230 128 H112 V165 H185"/><path d="M112 128 V91 L100 84 L124 74 L100 64 L124 54 L112 47"/></g><rect x="18" y="72" width="82" height="54" rx="9" fill="#eef5f7"/><text x="59" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="${ink}">RG</text><text x="59" y="109" text-anchor="middle" font-size="13" font-weight="700" fill="#486275">${fmt(state.rg,0)} kΩ</text><rect x="132" y="105" width="74" height="24" rx="12" fill="#fff4ea"/><text x="169" y="121" text-anchor="middle" font-size="11" font-weight="700" fill="${orange}">VGS ≈ VD</text>`;
  }else{
    gate=`<g ${wire}><path d="M185 165 H105 V268 H230"/><circle cx="105" cy="165" r="5" fill="${ink}"/><line x1="105" y1="268" x2="230" y2="268"/></g><rect x="18" y="138" width="82" height="54" rx="9" fill="#eef5f7"/><text x="59" y="154" text-anchor="middle" font-size="11" font-weight="700" fill="${ink}">Gate</text><text x="59" y="176" text-anchor="middle" font-size="15" font-weight="800" fill="${teal}">VG ≈ 0 V</text>`;
  }
